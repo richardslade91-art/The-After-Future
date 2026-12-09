@@ -1,1 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER-ASH: Bastion</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --panel: #161b24;
+      --panel-border: #2a3342;
+      --text: #e2e8f0;
+      --muted: #8b9bb4;
+      --scrap: #d97706;
+      --aether: #38bdf8;
+      --shards: #c084fc;
+      --hp: #ef4444;
+      --xp: #10b981;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+    }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 20px;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .title-group h1 {
+      font-size: 1.4rem;
+      letter-spacing: 1.5px;
+      color: var(--aether);
+      text-transform: uppercase;
+    }
+    .title-group p { font-size: 0.85rem; color: var(--muted); }
+
+    .resources {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .res-box {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--panel-border);
+      min-width: 130px;
+    }
+    .res-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
+    .res-val { font-size: 1.15rem; font-weight: bold; }
+    .res-rate { font-size: 0.75rem; color: var(--muted); }
+    .scrap-txt { color: var(--scrap); }
+    .aether-txt { color: var(--aether); }
+    .shards-txt { color: var(--shards); }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    h2 {
+      font-size: 1.1rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 8px;
+      color: #f8fafc;
+    }
+
+    .card {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .card-info h3 { font-size: 1rem; margin-bottom: 2px; }
+    .card-info p { font-size: 0.82rem; color: var(--muted); }
+    .card-stats { font-size: 0.8rem; margin-top: 4px; color: #cbd5e1; }
+
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+      font-size: 0.85rem;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled {
+      background: #28303d;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .scavenge-btn {
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+      background: #b45309;
+    }
+    .scavenge-btn:hover { background: #92400e; }
+
+    /* RPG Section */
+    .bar-wrap {
+      background: #090b0e;
+      height: 14px;
+      border-radius: 7px;
+      overflow: hidden;
+      margin: 6px 0;
+      border: 1px solid var(--panel-border);
+    }
+    .bar-fill { height: 100%; transition: width 0.2s ease; }
+    .hp-fill { background: var(--hp); }
+    .xp-fill { background: var(--xp); }
+
+    .combat-arena {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 16px;
+    }
+    .combat-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+
+    .log {
+      background: #090b0e;
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 10px;
+      height: 150px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+    .log div { margin-bottom: 4px; }
+
+    footer {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding-top: 10px;
+    }
+    .danger-btn { background: #7f1d1d; padding: 6px 10px; font-size: 0.75rem; }
+    .danger-btn:hover { background: #991b1b; }
+
+    @media (max-width: 768px) {
+      .container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="title-group">
+      <h1>Aether-Ash: Bastion</h1>
+      <p>Outpost Sector 09 // Post-Cataclysm Arcane Reconstruction</p>
+    </div>
+    <div class="resources">
+      <div class="res-box">
+        <div class="res-label">Alloy Scrap</div>
+        <div class="res-val scrap-txt" id="res-scrap">0</div>
+        <div class="res-rate" id="rate-scrap">+0.0 /s</div>
+      </div>
+      <div class="res-box">
+        <div class="res-label">Aether Flux</div>
+        <div class="res-val aether-txt" id="res-aether">0</div>
+        <div class="res-rate" id="rate-aether">+0.0 /s</div>
+      </div>
+      <div class="res-box">
+        <div class="res-label">Relic Shards</div>
+        <div class="res-val shards-txt" id="res-shards">0</div>
+        <div class="res-rate">Wasteland Loot</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- LEFT COLUMN: CONSTRUCTION -->
+  <section class="panel">
+    <h2>Bastion Construction</h2>
+    <button class="scavenge-btn" onclick="manualScavenge()">
+      Scavenge Ruined Hulls (+<span id="click-power">2</span> Scrap)
+    </button>
+
+    <div id="buildings-list" style="display:flex; flex-direction:column; gap:12px;">
+      <!-- Buildings rendered by JS -->
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: EXPEDITION & RPG -->
+  <section class="panel">
+    <h2>Wasteland Expedition (Auto-Combat)</h2>
+
+    <!-- Hero Stats -->
+    <div class="card" style="flex-direction: column; align-items: stretch;">
+      <div class="combat-header">
+        <span>Runic Warden (Lv. <span id="hero-lvl">1</span>)</span>
+        <span>ATK: <span id="hero-atk">5</span> | ARMOR: <span id="hero-def">1</span></span>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
+          <span>Hull / HP</span>
+          <span id="hero-hp-txt">50 / 50</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill hp-fill" id="hero-hp-bar" style="width:100%"></div></div>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
+          <span>Soul Sync (XP)</span>
+          <span id="hero-xp-txt">0 / 25</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill xp-fill" id="hero-xp-bar" style="width:0%"></div></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+        <span style="font-size:0.8rem; color:var(--shards);">Relic Weapon Tier: +<span id="gear-tier">0</span></span>
+        <button id="btn-forge" onclick="forgeGear()">Infuse Weapon (<span id="forge-cost">5</span> Shards)</button>
+      </div>
+    </div>
+
+    <!-- Enemy Encounter -->
+    <div class="combat-arena">
+      <div class="combat-header">
+        <span id="enemy-name" style="color:#f87171;">Zone 1: Rusted Automaton</span>
+        <span id="enemy-hp-txt">20 / 20</span>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill hp-fill" id="enemy-hp-bar" style="width:100%"></div></div>
+      <p style="font-size:0.78rem; color:var(--muted); margin-top:4px;">
+        Warden strikes every 1.5s. Defeating anomalies yields XP, Scrap, and Relic Shards.
+      </p>
+    </div>
+
+    <!-- Combat & Construction Log -->
+    <div>
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">Bastion Telemetry Log</div>
+      <div class="log" id="game-log"></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Auto-saves locally every 10 seconds. Offline progress supported.</span>
+    <button class="danger-btn" onclick="hardReset()">Wipe Save Data</button>
+  </footer>
+</div>
+
+<script>
+  // --- GAME STATE ---
+  const defaultState = {
+    scrap: 10,
+    aether: 0,
+    shards: 0,
+    lastTick: Date.now(),
+    buildings: {
+      salvager: { level: 0, baseScrap: 15, baseAether: 0, prodScrap: 1.5, prodAether: 0 },
+      pylon:    { level: 0, baseScrap: 40, baseAether: 0, prodScrap: 0,   prodAether: 1.0 },
+      foundry:  { level: 0, baseScrap: 120, baseAether: 25, prodScrap: 6, prodAether: 2.5 },
+      sanctum:  { level: 0, baseScrap: 300, baseAether: 80, prodScrap: 0, prodAether: 0 } // Buffs hero!
+    },
+    hero: {
+      level: 1,
+      xp: 0,
+      maxXp: 25,
+      hp: 50,
+      maxHp: 50,
+      baseAtk: 5,
+      baseDef: 1,
+      gearTier: 0,
+      zone: 1
+    },
+    enemy: {
+      name: "Rusted Automaton",
+      hp: 20,
+      maxHp: 20,
+      atk: 3
+    }
+  };
+
+  let state = JSON.parse(JSON.stringify(defaultState));
+
+  const buildingMeta = {
+    salvager: {
+      name: "Scrap Dredger Rig",
+      desc: "Automated drones strip hull plating from fallen sky-ships.",
+      effectTxt: (b) => `+${(b.prodScrap * b.level).toFixed(1)} Scrap/sec`
+    },
+    pylon: {
+      name: "Leyline Siphon Pylon",
+      desc: "Drills into fractured earth to condense raw Aether Flux.",
+      effectTxt: (b) => `+${(b.prodAether * b.level).toFixed(1)} Aether/sec`
+    },
+    foundry: {
+      name: "Arc-Tech Smeltery",
+      desc: "Uses Aether plasma to refine high-yield alloy & energy.",
+      effectTxt: (b) => `+${(b.prodScrap * b.level).toFixed(1)} Scrap/s, +${(b.prodAether * b.level).toFixed(1)} Aether/s`
+    },
+    sanctum: {
+      name: "Warden Aegis Forge",
+      desc: "Empowers your Warden with +3 ATK, +1 ARMOR, and +15 Max HP per level.",
+      effectTxt: (b) => `Combat Buff: +${b.level * 3} ATK, +${b.level} ARMOR`
+    }
+  };
+
+  const enemyPrefixes = ["Rusted", "Blighted", "Void-Touched", "Chrono-Corrupted", "Ash-Forged", "Abyssal"];
+  const enemyTypes = ["Automaton", "Wyvern", "Stalker", "Golem", "Wraith", "Behemoth"];
+
+  // --- SAVE / LOAD & OFFLINE PROGRESS ---
+  function saveGame() {
+    state.lastTick = Date.now();
+    localStorage.setItem("aetherAshSave", JSON.stringify(state));
+  }
+
+  function loadGame() {
+    const saved = localStorage.getItem("aetherAshSave");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Merge safely in case new properties were added
+        state = {
+          ...defaultState,
+          ...parsed,
+          buildings: { ...defaultState.buildings, ...parsed.buildings },
+          hero: { ...defaultState.hero, ...parsed.hero },
+          enemy: { ...defaultState.enemy, ...parsed.enemy }
+        };
+
+        // Calculate offline gains
+        const now = Date.now();
+        const offlineSeconds = Math.floor((now - state.lastTick) / 1000);
+        if (offlineSeconds > 5) {
+          const rates = getProductionRates();
+          const gainedScrap = rates.scrap * offlineSeconds;
+          const gainedAether = rates.aether * offlineSeconds;
+          state.scrap += gainedScrap;
+          state.aether += gainedAether;
+          addLog(`Welcome back! While away (${offlineSeconds}s), your Bastion generated ${gainedScrap.toFixed(0)} Scrap and ${gainedAether.toFixed(0)} Aether.`);
+        }
+      } catch (e) {
+        console.error("Save corrupted, starting fresh.");
+      }
+    }
+  }
+
+  function hardReset() {
+    if (confirm("Wipe all Bastion construction and Warden progress?")) {
+      localStorage.removeItem("aetherAshSave");
+      state = JSON.parse(JSON.stringify(defaultState));
+      spawnEnemy();
+      renderAll();
+      addLog("Save wiped. Bastion reset to zero.");
+    }
+  }
+
+  // --- CALCULATIONS ---
+  function getBuildingCost(key) {
+    const b = state.buildings[key];
+    const mult = Math.pow(1.28, b.level);
+    return {
+      scrap: Math.floor(b.baseScrap * mult),
+      aether: Math.floor(b.baseAether * mult)
+    };
+  }
+
+  function getProductionRates() {
+    let scrap = 0;
+    let aether = 0;
+    for (const key in state.buildings) {
+      const b = state.buildings[key];
+      scrap += b.prodScrap * b.level;
+      aether += b.prodAether * b.level;
+    }
+    return { scrap, aether };
+  }
+
+  function getHeroStats() {
+    const sanctumLvl = state.buildings.sanctum.level;
+    const atk = state.hero.baseAtk + (state.hero.level - 1) * 2 + (state.hero.gearTier * 4) + (sanctumLvl * 3);
+    const def = state.hero.baseDef + Math.floor((state.hero.level - 1) / 2) + sanctumLvl;
+    const maxHp = 50 + (state.hero.level - 1) * 15 + (sanctumLvl * 15);
+    return { atk, def, maxHp };
+  }
+
+  function getForgeCost() {
+    return 5 + (state.hero.gearTier * 4);
+  }
+
+  // --- PLAYER ACTIONS ---
+  function manualScavenge() {
+    const gain = 2 + state.buildings.salvager.level;
+    state.scrap += gain;
+    updateUI();
+  }
+
+  function buyBuilding(key) {
+    const cost = getBuildingCost(key);
+    if (state.scrap >= cost.scrap && state.aether >= cost.aether) {
+      state.scrap -= cost.scrap;
+      state.aether -= cost.aether;
+      state.buildings[key].level++;
+
+      // Update Max HP if Sanctum upgraded
+      const stats = getHeroStats();
+      state.hero.maxHp = stats.maxHp;
+      state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + 15);
+
+      addLog(`Constructed ${buildingMeta[key].name} (Lv. ${state.buildings[key].level}).`);
+      renderBuildings();
+      updateUI();
+    }
+  }
+
+  function forgeGear() {
+    const cost = getForgeCost();
+    if (state.shards >= cost) {
+      state.shards -= cost;
+      state.hero.gearTier++;
+      addLog(`Infused Relic Weapon to Tier +${state.hero.gearTier}! (+4 ATK)`);
+      updateUI();
+    }
+  }
+
+  // --- COMBAT SYSTEM ---
+  function spawnEnemy() {
+    const z = state.hero.zone;
+    const prefix = enemyPrefixes[Math.min(enemyPrefixes.length - 1, Math.floor((z - 1) / 2))];
+    const type = enemyTypes[(z - 1) % enemyTypes.length];
+    const maxHp = Math.floor(20 * Math.pow(1.25, z - 1));
+    const atk = Math.floor(3 * Math.pow(1.2, z - 1));
+
+    state.enemy = {
+      name: `Zone ${z}: ${prefix} ${type}`,
+      hp: maxHp,
+      maxHp: maxHp,
+      atk: atk
+    };
+  }
+
+  function combatTurn() {
+    const stats = getHeroStats();
+    state.hero.maxHp = stats.maxHp;
+
+    // Hero attacks enemy
+    state.enemy.hp -= stats.atk;
+
+    if (state.enemy.hp <= 0) {
+      // Enemy defeated
+      const xpGain = 8 + state.hero.zone * 4;
+      const scrapGain = 5 + state.hero.zone * 3;
+      const shardGain = Math.random() < 0.65 ? 1 + Math.floor(state.hero.zone / 4) : 0;
+
+      state.hero.xp += xpGain;
+      state.scrap += scrapGain;
+      state.shards += shardGain;
+
+      let msg = `Slain ${state.enemy.name}! (+${xpGain} XP, +${scrapGain} Scrap`;
+      if (shardGain > 0) msg += `, +${shardGain} Relic Shard`;
+      msg += `)`;
+      addLog(msg);
+
+      // Check Level Up
+      if (state.hero.xp >= state.hero.maxXp) {
+        state.hero.xp -= state.hero.maxXp;
+        state.hero.level++;
+        state.hero.maxXp = Math.floor(state.hero.maxXp * 1.45);
+        const newStats = getHeroStats();
+        state.hero.maxHp = newStats.maxHp;
+        state.hero.hp = state.hero.maxHp;
+        addLog(`*** WARDEN LEVEL UP! Reached Level ${state.hero.level} ***`);
+      } else {
+        // Small post-battle heal
+        state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + Math.ceil(state.hero.maxHp * 0.15));
+      }
+
+      // Advance zone every 3 kills or keep scaling smoothly
+      state.hero.zone++;
+      spawnEnemy();
+    } else {
+      // Enemy attacks hero
+      const dmgTaken = Math.max(1, state.enemy.atk - stats.def);
+      state.hero.hp -= dmgTaken;
+
+      if (state.hero.hp <= 0) {
+        // Warden retreats to Bastion to repair
+        addLog(`Warden overwhelmed in Zone ${state.hero.zone}! Retreated to Bastion for repairs.`);
+        state.hero.zone = Math.max(1, state.hero.zone - 1);
+        state.hero.hp = state.hero.maxHp;
+        spawnEnemy();
+      }
+    }
+  }
+
+  // --- UI RENDERING ---
+  function addLog(text) {
+    const logEl = document.getElementById("game-log");
+    const entry = document.createElement("div");
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    entry.textContent = `[${time}] ${text}`;
+    logEl.prepend(entry);
+    if (logEl.children.length > 35) {
+      logEl.removeChild(logEl.lastChild);
+    }
+  }
+
+  function renderBuildings() {
+    const container = document.getElementById("buildings-list");
+    container.innerHTML = "";
+
+    for (const key in state.buildings) {
+      const b = state.buildings[key];
+      const meta = buildingMeta[key];
+      const cost = getBuildingCost(key);
+
+      let costStr = `${cost.scrap} Scrap`;
+      if (cost.aether > 0) costStr += ` + ${cost.aether} Aether`;
+
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="card-info">
+          <h3>${meta.name} <span style="color:var(--aether); font-size:0.85rem;">[Lv. ${b.level}]</span></h3>
+          <p>${meta.desc}</p>
+          <div class="card-stats">${meta.effectTxt(b)}</div>
+        </div>
+        <button id="btn-build-${key}" onclick="buyBuilding('${key}')">
+          Build<br><span style="font-size:0.75rem; font-weight:normal;">${costStr}</span>
+        </button>
+      `;
+      container.appendChild(card);
+    }
+  }
+
+  function updateUI() {
+    const rates = getProductionRates();
+    document.getElementById("res-scrap").textContent = Math.floor(state.scrap).toLocaleString();
+    document.getElementById("rate-scrap").textContent = `+${rates.scrap.toFixed(1)} /s`;
+
+    document.getElementById("res-aether").textContent = Math.floor(state.aether).toLocaleString();
+    document.getElementById("rate-aether").textContent = `+${rates.aether.toFixed(1)} /s`;
+
+    document.getElementById("res-shards").textContent = Math.floor(state.shards).toLocaleString();
+    document.getElementById("click-power").textContent = 2 + state.buildings.salvager.level;
+
+    // Update building button states
+    for (const key in state.buildings) {
+      const cost = getBuildingCost(key);
+      const btn = document.getElementById(`btn-build-${key}`);
+      if (btn) {
+        btn.disabled = !(state.scrap >= cost.scrap && state.aether >= cost.aether);
+      }
+    }
+
+    // Hero UI
+    const stats = getHeroStats();
+    document.getElementById("hero-lvl").textContent = state.hero.level;
+    document.getElementById("hero-atk").textContent = stats.atk;
+    document.getElementById("hero-def").textContent = stats.def;
+
+    document.getElementById("hero-hp-txt").textContent = `${Math.max(0, state.hero.hp)} / ${stats.maxHp}`;
+    document.getElementById("hero-hp-bar").style.width = `${Math.max(0, (state.hero.hp / stats.maxHp) * 100)}%`;
+
+    document.getElementById("hero-xp-txt").textContent = `${state.hero.xp} / ${state.hero.maxXp}`;
+    document.getElementById("hero-xp-bar").style.width = `${Math.min(100, (state.hero.xp / state.hero.maxXp) * 100)}%`;
+
+    const forgeCost = getForgeCost();
+    document.getElementById("gear-tier").textContent = state.hero.gearTier;
+    document.getElementById("forge-cost").textContent = forgeCost;
+    document.getElementById("btn-forge").disabled = state.shards < forgeCost;
+
+    // Enemy UI
+    document.getElementById("enemy-name").textContent = state.enemy.name;
+    document.getElementById("enemy-hp-txt").textContent = `${Math.max(0, state.enemy.hp)} / ${state.enemy.maxHp}`;
+    document.getElementById("enemy-hp-bar").style.width = `${Math.max(0, (state.enemy.hp / state.enemy.maxHp) * 100)}%`;
+  
