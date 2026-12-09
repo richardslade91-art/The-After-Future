@@ -1,2 +1,2 @@
-# The-After-Future
+# Trades
 what happens after it all ends
