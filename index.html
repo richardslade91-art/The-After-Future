@@ -614,3 +614,317 @@
 
     document.getElementById("enemy-name").textContent = state.enemy.name;
     documen
+function getBuildingCost(key) {
+    const b = state.buildings[key];
+    const mult = Math.pow(1.28, b.level);
+    return {
+      scrap: Math.floor(b.baseScrap * mult),
+      aether: Math.floor(b.baseAether * mult)
+    };
+  }
+
+  function getHeroStats() {
+    const sanctumLvl = state.buildings.sanctum.level;
+    const lvlBonus = state.hero.level - 1;
+    const atk = state.hero.baseAtk + (lvlBonus * 2) + (state.hero.gearTier * 4) + (sanctumLvl * 3);
+    const def = state.hero.baseDef + Math.floor(lvlBonus / 2) + sanctumLvl;
+    const maxHp = 50 + (lvlBonus * 15) + (sanctumLvl * 15);
+    return { atk: atk, def: def, maxHp: maxHp };
+  }
+
+  function getForgeCost() {
+    return 5 + (state.hero.gearTier * 4);
+  }
+
+  function saveGame() {
+    try {
+      state.lastTick = Date.now();
+      localStorage.setItem("aetherAshSave", JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function loadGame() {
+    try {
+      const saved = localStorage.getItem("aetherAshSave");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const pb = parsed.buildings || {};
+        state = {
+          scrap: typeof parsed.scrap === "number" ? parsed.scrap : defaultState.scrap,
+          aether: typeof parsed.aether === "number" ? parsed.aether : defaultState.aether,
+          shards: typeof parsed.shards === "number" ? parsed.shards : defaultState.shards,
+          lastTick: typeof parsed.lastTick === "number" ? parsed.lastTick : Date.now(),
+          buildings: {
+            salvager: Object.assign({}, defaultState.buildings.salvager, pb.salvager),
+            pylon: Object.assign({}, defaultState.buildings.pylon, pb.pylon),
+            foundry: Object.assign({}, defaultState.buildings.foundry, pb.foundry),
+            sanctum: Object.assign({}, defaultState.buildings.sanctum, pb.sanctum)
+          },
+          hero: Object.assign({}, defaultState.hero, parsed.hero),
+          enemy: Object.assign({}, defaultState.enemy, parsed.enemy)
+        };
+
+        const now = Date.now();
+        const offlineSeconds = Math.max(0, Math.floor((now - state.lastTick) / 1000));
+        if (offlineSeconds > 5) {
+          const rates = getProductionRates();
+          const gainedScrap = rates.scrap * offlineSeconds;
+          const gainedAether = rates.aether * offlineSeconds;
+          state.scrap += gainedScrap;
+          state.aether += gainedAether;
+          addLog(
+            "Offline " + offlineSeconds + "s: +" +
+            gainedScrap.toFixed(0) + " Scrap, +" +
+            gainedAether.toFixed(0) + " Aether."
+          );
+        }
+      }
+    } catch (e) {
+      state = JSON.parse(JSON.stringify(defaultState));
+    }
+  }
+
+  function hardReset() {
+    try {
+      localStorage.removeItem("aetherAshSave");
+    } catch (e) {}
+    state = JSON.parse(JSON.stringify(defaultState));
+    spawnEnemy();
+    renderAll();
+    addLog("Save wiped. Bastion reset to starting resources.");
+  }
+
+  function manualScavenge() {
+    const gain = 2 + state.buildings.salvager.level;
+    state.scrap += gain;
+    saveGame();
+    updateUI();
+  }
+
+  function buyBuilding(key) {
+    const cost = getBuildingCost(key);
+    if (state.scrap >= cost.scrap && state.aether >= cost.aether) {
+      state.scrap -= cost.scrap;
+      state.aether -= cost.aether;
+      state.buildings[key].level++;
+
+      const stats = getHeroStats();
+      state.hero.maxHp = stats.maxHp;
+      state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + 15);
+
+      addLog("Constructed " + buildingMeta[key].name + " (Lv. " + state.buildings[key].level + ").");
+      saveGame();
+      renderBuildings();
+      updateUI();
+    }
+  }
+
+  function forgeGear() {
+    const cost = getForgeCost();
+    if (state.shards >= cost) {
+      state.shards -= cost;
+      state.hero.gearTier++;
+      addLog("Infused Relic Weapon to Tier +" + state.hero.gearTier + "! (+4 ATK)");
+      saveGame();
+      updateUI();
+    }
+  }
+
+  function spawnEnemy() {
+    const z = state.hero.zone;
+    const pIdx = Math.min(enemyPrefixes.length - 1, Math.floor((z - 1) / 2));
+    const tIdx = (z - 1) % enemyTypes.length;
+    const maxHp = Math.floor(20 * Math.pow(1.25, z - 1));
+    const atk = Math.floor(3 * Math.pow(1.2, z - 1));
+
+    state.enemy = {
+      name: "Zone " + z + ": " + enemyPrefixes[pIdx] + " " + enemyTypes[tIdx],
+      hp: maxHp,
+      maxHp: maxHp,
+      atk: atk
+    };
+  }
+
+  function combatTurn() {
+    const stats = getHeroStats();
+    state.hero.maxHp = stats.maxHp;
+    state.enemy.hp -= stats.atk;
+
+    if (state.enemy.hp <= 0) {
+      const xpGain = 8 + state.hero.zone * 4;
+      const scrapGain = 5 + state.hero.zone * 3;
+      const shardGain = Math.random() < 0.65 ? 1 + Math.floor(state.hero.zone / 4) : 0;
+
+      state.hero.xp += xpGain;
+      state.scrap += scrapGain;
+      state.shards += shardGain;
+
+      let msg = "Slain " + state.enemy.name + "! (+" + xpGain + " XP, +" + scrapGain + " Scrap";
+      if (shardGain > 0) {
+        msg += ", +" + shardGain + " Relic Shard";
+      }
+      msg += ")";
+      addLog(msg);
+
+      if (state.hero.xp >= state.hero.maxXp) {
+        state.hero.xp -= state.hero.maxXp;
+        state.hero.level++;
+        state.hero.maxXp = Math.floor(state.hero.maxXp * 1.45);
+        const newStats = getHeroStats();
+        state.hero.maxHp = newStats.maxHp;
+        state.hero.hp = state.hero.maxHp;
+        addLog("*** WARDEN LEVEL UP! Reached Level " + state.hero.level + " ***");
+      } else {
+        const heal = Math.ceil(state.hero.maxHp * 0.15);
+        state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + heal);
+      }
+
+      state.hero.zone++;
+      spawnEnemy();
+    } else {
+      const dmgTaken = Math.max(1, state.enemy.atk - stats.def);
+      state.hero.hp -= dmgTaken;
+
+      if (state.hero.hp <= 0) {
+        addLog("Warden overwhelmed in Zone " + state.hero.zone + "! Retreated for repairs.");
+        state.hero.zone = Math.max(1, state.hero.zone - 1);
+        state.hero.hp = state.hero.maxHp;
+        spawnEnemy();
+      }
+    }
+  }
+
+  function addLog(text) {
+    const logEl = document.getElementById("game-log");
+    if (!logEl) return;
+    const entry = document.createElement("div");
+    const time = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+    entry.textContent = "[" + time + "] " + text;
+    logEl.prepend(entry);
+    while (logEl.children.length > 35) {
+      logEl.removeChild(logEl.lastChild);
+    }
+  }
+
+  function renderBuildings() {
+    const container = document.getElementById("buildings-list");
+    if (!container) return;
+    container.innerHTML = "";
+
+    for (const key in state.buildings) {
+      const b = state.buildings[key];
+      const meta = buildingMeta[key];
+      const cost = getBuildingCost(key);
+
+      let costStr = cost.scrap + " Scrap";
+      if (cost.aether > 0) {
+        costStr += " + " + cost.aether + " Aether";
+      }
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const info = document.createElement("div");
+      info.className = "card-info";
+      info.innerHTML =
+        "<h3>" + meta.name +
+        ' <span style="color:var(--aether); font-size:0.85rem;">[Lv. ' + b.level + "]</span></h3>" +
+        "<p>" + meta.desc + "</p>" +
+        '<div class="card-stats">' + meta.effectTxt(b) + "</div>";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "btn-build-" + key;
+      btn.innerHTML =
+        'Build<br><span style="font-size:0.75rem; font-weight:normal;">' +
+        costStr + "</span>";
+      btn.addEventListener("click", function () {
+        buyBuilding(key);
+      });
+
+      card.appendChild(info);
+      card.appendChild(btn);
+      container.appendChild(card);
+    }
+  }
+
+  function updateUI() {
+    const rates = getProductionRates();
+    document.getElementById("res-scrap").textContent = Math.floor(state.scrap).toLocaleString();
+    document.getElementById("rate-scrap").textContent = "+" + rates.scrap.toFixed(1) + " /s";
+
+    document.getElementById("res-aether").textContent = Math.floor(state.aether).toLocaleString();
+    document.getElementById("rate-aether").textContent = "+" + rates.aether.toFixed(1) + " /s";
+
+    document.getElementById("res-shards").textContent = Math.floor(state.shards).toLocaleString();
+    document.getElementById("click-power").textContent = 2 + state.buildings.salvager.level;
+
+    for (const key in state.buildings) {
+      const cost = getBuildingCost(key);
+      const btn = document.getElementById("btn-build-" + key);
+      if (btn) {
+        btn.disabled = !(state.scrap >= cost.scrap && state.aether >= cost.aether);
+      }
+    }
+
+    const stats = getHeroStats();
+    document.getElementById("hero-lvl").textContent = state.hero.level;
+    document.getElementById("hero-atk").textContent = stats.atk;
+    document.getElementById("hero-def").textContent = stats.def;
+
+    document.getElementById("hero-hp-txt").textContent =
+      Math.max(0, state.hero.hp) + " / " + stats.maxHp;
+    document.getElementById("hero-hp-bar").style.width =
+      Math.max(0, (state.hero.hp / stats.maxHp) * 100) + "%";
+
+    document.getElementById("hero-xp-txt").textContent =
+      state.hero.xp + " / " + state.hero.maxXp;
+    document.getElementById("hero-xp-bar").style.width =
+      Math.min(100, (state.hero.xp / state.hero.maxXp) * 100) + "%";
+
+    const forgeCost = getForgeCost();
+    document.getElementById("gear-tier").textContent = state.hero.gearTier;
+    document.getElementById("forge-cost").textContent = forgeCost;
+    document.getElementById("btn-forge").disabled = state.shards < forgeCost;
+
+    document.getElementById("enemy-name").textContent = state.enemy.name;
+    document.getElementById("enemy-hp-txt").textContent =
+      Math.max(0, state.enemy.hp) + " / " + state.enemy.maxHp;
+    document.getElementById("enemy-hp-bar").style.width =
+      Math.max(0, (state.enemy.hp / state.enemy.maxHp) * 100) + "%";
+  }
+
+  function renderAll() {
+    renderBuildings();
+    updateUI();
+  }
+
+  document.getElementById("btn-scavenge").addEventListener("click", manualScavenge);
+  document.getElementById("btn-forge").addEventListener("click", forgeGear);
+  document.getElementById("btn-reset").addEventListener("click", hardReset);
+
+  loadGame();
+  renderAll();
+  addLog("Bastion terminal initialized. Scavenge scrap or deploy your Runic Warden.");
+
+  setInterval(function () {
+    const rates = getProductionRates();
+    state.scrap += rates.scrap / 10;
+    state.aether += rates.aether / 10;
+    updateUI();
+  }, 100);
+
+  setInterval(function () {
+    combatTurn();
+    updateUI();
+  }, 1500);
+
+  setInterval(saveGame, 10000);
+</script>
+
+</body>
+</html>
