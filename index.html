@@ -282,7 +282,7 @@
 </div>
 
 <script>
-  window.addEventListener("error", function (event) {
+  window.addEventListener("error", function (event) {+ event.lineno + ")";. 
     const logEl = document.getElementById("game-log");
     if (logEl) {
       const div = document.createElement("div");
